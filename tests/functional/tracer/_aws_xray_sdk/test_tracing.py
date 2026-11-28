@@ -5,6 +5,7 @@ import contextlib
 import pytest
 
 from aws_lambda_powertools import Tracer
+from aws_lambda_powertools.warnings import PowertoolsUserWarning
 
 
 @pytest.fixture
@@ -228,3 +229,39 @@ def test_tracer_yield_with_capture():
     result = handler({}, {})
     assert "testresult" in result
     assert "testresult2" in result
+
+
+@pytest.mark.parametrize("value", ["", "enabled", "true "])
+def test_tracer_unparsable_disabled_env_var_does_not_crash(monkeypatch, value):
+    # GIVEN POWERTOOLS_TRACE_DISABLED holds a value that is not a boolean
+    monkeypatch.setenv("POWERTOOLS_TRACE_DISABLED", value)
+
+    # WHEN Tracer is created
+    # THEN it warns and falls back to the default instead of raising ValueError
+    with pytest.warns(PowertoolsUserWarning, match="POWERTOOLS_TRACE_DISABLED"):
+        Tracer(service="booking")
+
+
+@pytest.mark.parametrize("env_var", ["POWERTOOLS_TRACER_CAPTURE_RESPONSE", "POWERTOOLS_TRACER_CAPTURE_ERROR"])
+def test_tracer_capture_decorators_unparsable_env_var_does_not_crash(monkeypatch, dummy_response, env_var):
+    # GIVEN a tracer capture env var holds a value that is not a boolean
+    monkeypatch.setenv(env_var, "")
+    tracer = Tracer(disabled=True)
+
+    # WHEN decorating a handler and a method
+    # THEN each decorator warns and falls back to the default instead of raising ValueError
+    with pytest.warns(PowertoolsUserWarning, match=env_var):
+
+        @tracer.capture_lambda_handler
+        def handler(event, context):
+            return dummy_response
+
+    with pytest.warns(PowertoolsUserWarning, match=env_var):
+
+        @tracer.capture_method
+        def greeting():
+            return dummy_response
+
+    assert handler({}, {}) == dummy_response
+    assert greeting() == dummy_response
+

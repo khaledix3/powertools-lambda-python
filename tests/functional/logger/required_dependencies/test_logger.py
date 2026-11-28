@@ -27,6 +27,7 @@ from aws_lambda_powertools.logging.formatter import (
 )
 from aws_lambda_powertools.shared import constants
 from aws_lambda_powertools.utilities.data_classes import S3Event, event_source
+from aws_lambda_powertools.warnings import PowertoolsUserWarning
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
@@ -1841,3 +1842,43 @@ def test_logger_with_durable_context(lambda_context, durable_context, stdout, se
     log = capture_logging_output(stdout)
     assert log["function_name"] == lambda_context.function_name
     assert log["function_request_id"] == lambda_context.aws_request_id
+
+
+@pytest.mark.parametrize("value", ["", "true "])
+def test_inject_lambda_context_unparsable_log_event_env_var_does_not_crash(
+    monkeypatch,
+    lambda_context,
+    stdout,
+    service_name,
+    value,
+):
+    # GIVEN POWERTOOLS_LOGGER_LOG_EVENT holds a value that is not a boolean
+    monkeypatch.setenv(constants.LOGGER_LOG_EVENT_ENV, value)
+    logger = Logger(service=service_name, stream=stdout)
+
+    # WHEN decorating a handler with inject_lambda_context
+    # THEN it warns and falls back to not logging the event instead of raising ValueError
+    with pytest.warns(PowertoolsUserWarning, match=constants.LOGGER_LOG_EVENT_ENV):
+
+        @logger.inject_lambda_context
+        def handler(event, context):
+            logger.info("Hello")
+
+    handler({"greeting": "hello"}, lambda_context)
+
+    log = capture_logging_output(stdout)
+    assert log["message"] == "Hello"
+
+
+def test_logger_unparsable_log_deduplication_env_var_does_not_crash(monkeypatch, stdout, service_name):
+    # GIVEN POWERTOOLS_LOG_DEDUPLICATION_DISABLED holds a value that is not a boolean
+    monkeypatch.setenv(constants.LOGGER_LOG_DEDUPLICATION_ENV, "")
+
+    # WHEN Logger is created
+    # THEN it warns and falls back to the default instead of raising ValueError
+    with pytest.warns(PowertoolsUserWarning, match=constants.LOGGER_LOG_DEDUPLICATION_ENV):
+        logger = Logger(service=service_name, stream=stdout)
+
+    logger.info("Hello")
+    assert capture_logging_output(stdout)["message"] == "Hello"
+

@@ -9,6 +9,7 @@ from aws_lambda_powertools.middleware_factory import lambda_handler_decorator
 from aws_lambda_powertools.middleware_factory.exceptions import (
     MiddlewareInvalidArgumentError,
 )
+from aws_lambda_powertools.warnings import PowertoolsUserWarning
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -115,3 +116,23 @@ def test_factory_middleware_exception_propagation(say_bye_middleware, say_hi_mid
 
     with pytest.raises(CustomMiddlewareException):
         lambda_handler({}, {})
+
+
+def test_factory_unparsable_trace_middlewares_env_var_does_not_crash(monkeypatch):
+    # GIVEN POWERTOOLS_TRACE_MIDDLEWARES holds a value that is not a boolean
+    monkeypatch.setenv("POWERTOOLS_TRACE_MIDDLEWARES", "")
+
+    # WHEN creating a middleware
+    # THEN it warns and falls back to not tracing it instead of raising ValueError
+    with pytest.warns(PowertoolsUserWarning, match="POWERTOOLS_TRACE_MIDDLEWARES"):
+
+        @lambda_handler_decorator
+        def passthrough(handler, event, context):
+            return handler(event, context)
+
+    @passthrough
+    def lambda_handler(event, context):
+        return True
+
+    assert lambda_handler({}, {}) is True
+
