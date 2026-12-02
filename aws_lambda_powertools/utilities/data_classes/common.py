@@ -97,6 +97,12 @@ class CaseInsensitiveDict(dict):
             other = CaseInsensitiveDict(other)
         return super().__eq__(other)
 
+    def __ne__(self, other):
+        # dict.__ne__ compares the raw lowercased keys and doesn't use __eq__, so define it
+        # here to keep ``!=`` the opposite of ``==``.
+        result = self.__eq__(other)
+        return result if result is NotImplemented else not result
+
     def __getitem__(self, k):
         return super().__getitem__(k.lower())
 

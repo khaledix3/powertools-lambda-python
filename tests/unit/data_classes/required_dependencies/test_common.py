@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import pytest
 
+from aws_lambda_powertools.utilities.data_classes import APIGatewayProxyEvent
 from aws_lambda_powertools.utilities.data_classes.common import CaseInsensitiveDict
 
 
@@ -57,3 +58,40 @@ def test_case_insensitive_dict_merge_rejects_non_mapping():
 
     with pytest.raises(TypeError):
         [("X-Trace-Id", "abc")] | headers
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        {"Content-Type": "application/json"},
+        {"content-type": "application/json"},
+        CaseInsensitiveDict({"CONTENT-TYPE": "application/json"}),
+    ],
+)
+def test_case_insensitive_dict_not_equal_is_opposite_of_equal(other):
+    headers = CaseInsensitiveDict({"Content-Type": "application/json"})
+
+    assert headers == other
+    assert not (headers != other)
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        {"Content-Type": "text/plain"},
+        {"Accept": "application/json"},
+        "Content-Type",
+    ],
+)
+def test_case_insensitive_dict_not_equal_when_different(other):
+    headers = CaseInsensitiveDict({"Content-Type": "application/json"})
+
+    assert headers != other
+    assert not (headers == other)
+
+
+def test_event_headers_not_equal_to_same_headers_is_false():
+    event = APIGatewayProxyEvent({"headers": {"Content-Type": "application/json"}})
+
+    assert event.headers == {"Content-Type": "application/json"}
+    assert not (event.headers != {"Content-Type": "application/json"})
