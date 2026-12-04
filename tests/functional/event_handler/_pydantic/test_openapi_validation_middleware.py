@@ -4762,3 +4762,27 @@ def test_validate_path_param_alias_matches_route_template(gw_event):
     assert json.loads(invalid_result["body"])["detail"][0]["loc"] == ["path", "userId"]
     parameters = app.get_openapi_schema().paths["/users/{userId}"].get.parameters
     assert [p.name for p in parameters] == ["userId"]
+
+
+@pytest.mark.parametrize("content_type_header", ["content-type", "Content-Type"])
+def test_validate_alb_form_body_with_multi_value_headers(content_type_header):
+    # GIVEN an ALB target group with multi-value headers enabled, which sends only multiValueHeaders
+    app = ALBResolver(enable_validation=True)
+
+    @app.post("/login")
+    def login(username: Annotated[str, Form()]):
+        return {"username": username}
+
+    event = load_event("albMultiValueHeadersEvent.json")
+    event["httpMethod"] = "POST"
+    event["path"] = "/login"
+    event["body"] = "username=khaled"
+    event["isBase64Encoded"] = False
+    event["multiValueHeaders"][content_type_header] = ["application/x-www-form-urlencoded"]
+
+    # WHEN the form request is resolved
+    result = app(event, {})
+
+    # THEN the form body is parsed from the Content-Type in multiValueHeaders
+    assert result["statusCode"] == 200
+    assert json.loads(result["body"]) == {"username": "khaled"}

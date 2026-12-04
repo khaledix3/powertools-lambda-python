@@ -844,8 +844,15 @@ def _extract_header_param(header_line: str, param_name: str) -> str | None:
 
 
 def _get_content_type(app: EventHandlerInstance) -> str:
-    """Read the request Content-Type as a string; VPC Lattice V2 sends every header value as a list."""
-    content_type = app.current_event.headers.get("content-type", "")
+    """
+    Read the request Content-Type as a string.
+
+    With multi-value headers enabled, ALB sends only ``multiValueHeaders`` and ``headers`` is empty,
+    so fall back to ``resolved_headers_field`` when ``headers`` has no Content-Type. Multi-value
+    headers and VPC Lattice V2 headers hold lists, so take the first value.
+    """
+    event = app.current_event
+    content_type = event.headers.get("content-type") or event.resolved_headers_field.get("content-type", "")
     if isinstance(content_type, list):
         content_type = content_type[0] if content_type else ""
     return content_type.strip()
