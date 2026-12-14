@@ -643,6 +643,28 @@ def test_validate_time_condition_between_time_range_invalid_condition_value_inva
         ConditionsValidator.validate_condition_value(condition=condition, rule_name=rule_name)
 
 
+def test_validate_time_condition_between_time_range_non_string_timezone_names_rule():
+    # GIVEN a configuration with a SCHEDULE_BETWEEN_TIME_RANGE action and a non-string timezone
+    condition = {
+        CONDITION_ACTION: RuleAction.SCHEDULE_BETWEEN_TIME_RANGE.value,
+        CONDITION_VALUE: {
+            TimeValues.START.value: "10:11",
+            TimeValues.END.value: "10:59",
+            TimeValues.TIMEZONE.value: 5,
+        },
+        CONDITION_KEY: TimeKeys.CURRENT_TIME.value,
+    }
+    rule_name = "dummy"
+    match_str = f"'TIMEZONE' must be a string, rule={rule_name}$"
+    # WHEN calling validate_condition
+    # THEN raise SchemaValidationError naming the rule
+    with pytest.raises(
+        SchemaValidationError,
+        match=match_str,
+    ):
+        ConditionsValidator.validate_condition_value(condition=condition, rule_name=rule_name)
+
+
 def test_validate_time_condition_between_time_range_invalid_timezone():
     # GIVEN a configuration with a SCHEDULE_BETWEEN_TIME_RANGE action, key CURRENT_TIME and
     # invalid timezone
